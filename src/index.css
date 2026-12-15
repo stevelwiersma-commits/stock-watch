@@ -1,0 +1,129 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap');
+
+:root {
+  --bg: #f4f6f8;
+  --panel: #ffffff;
+  --ink: #131a22;
+  --muted: #5c6773;
+  --line: #d8dee4;
+  --accent: #1b4fd1;
+  --up: #0a7a3f;
+  --down: #b3261e;
+
+  --sans: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f151c;
+    --panel: #161e27;
+    --ink: #e8edf2;
+    --muted: #9aa7b4;
+    --line: #2a3541;
+    --accent: #7ea4ff;
+    --up: #4cc38a;
+    --down: #ff8a80;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.page { max-width: 62rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+
+button, input { font: inherit; }
+button:focus-visible, input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button {
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 4px;
+  padding: 0.55rem 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (prefers-color-scheme: dark) { button { color: #0f151c; } }
+button:disabled { opacity: 0.5; cursor: default; }
+
+/* Header */
+.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+h1 { font-size: clamp(2.25rem, 6vw, 3.25rem); line-height: 1; margin: 0; letter-spacing: -0.02em; }
+.status { display: flex; align-items: center; gap: 1rem; }
+.status p { margin: 0; color: var(--muted); font-family: var(--mono); font-size: 0.9rem; }
+
+.error {
+  background: color-mix(in srgb, var(--down) 12%, var(--panel));
+  border: 1px solid var(--down);
+  border-radius: 4px;
+  padding: 0.75rem 1rem;
+  margin: 0 0 1.5rem;
+}
+
+/* Add company */
+.add { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1.25rem; margin-bottom: 1.5rem; }
+.add label { display: block; font-weight: 600; margin-bottom: 0.5rem; }
+.add-row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.add input {
+  flex: 1 1 16rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.hint { margin: 0.5rem 0 0; min-height: 1.5rem; color: var(--muted); font-size: 0.95rem; }
+.results { list-style: none; margin: 0.5rem 0 0; padding: 0; border-top: 1px solid var(--line); }
+.results li { border-bottom: 1px solid var(--line); }
+.results button {
+  width: 100%; text-align: left; background: transparent; color: var(--ink);
+  font-weight: 400; border-radius: 0; padding: 0.6rem 0.25rem;
+}
+.results button:hover { background: var(--bg); }
+
+/* Table */
+.table-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.9rem 1rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+tbody tr:last-child > * { border-bottom: 0; }
+thead th { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+tbody th { font-weight: 400; }
+
+.sym { font-family: var(--mono); font-weight: 600; }
+.name { display: block; color: var(--muted); font-size: 0.9rem; }
+
+.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+thead .num { font-family: var(--sans); }
+.price { font-weight: 600; font-size: 1.05rem; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+.muted { color: var(--muted); }
+
+.remove {
+  background: transparent; color: var(--muted);
+  border: 1px solid var(--line); padding: 0.3rem 0.6rem; font-weight: 400; font-size: 0.85rem;
+}
+.remove:hover { color: var(--down); border-color: var(--down); }
+
+.wide-only { display: none; }
+@media (min-width: 46rem) { .wide-only { display: table-cell; } }
+
+.empty { color: var(--muted); }
+footer { margin-top: 2rem; color: var(--muted); font-size: 0.9rem; max-width: 42rem; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}

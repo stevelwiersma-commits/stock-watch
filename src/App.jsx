@@ -1,0 +1,248 @@
+import { useCallback, useEffect, useState } from 'react'
+import { getQuotes, searchSymbols } from './api.js'
+
+const STORAGE_KEY = 'watchlist-v1'
+const REFRESH_MS = 60_000
+const MAX_SYMBOLS = 25 // The Worker accepts at most 25 per request.
+
+// Starter companies so the page isn't empty. Remove or replace them freely.
+const STARTER = [
+  { symbol: 'AAPL', name: 'Apple Inc' },
+  { symbol: 'MSFT', name: 'Microsoft Corp' },
+  { symbol: 'AMZN', name: 'Amazon.com Inc' },
+]
+
+function loadList() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY))
+    if (Array.isArray(saved)) {
+      return saved.filter((item) => item && typeof item.symbol === 'string')
+    }
+  } catch {
+    // Storage unavailable or corrupted: fall back to the starter list.
+  }
+  return STARTER
+}
+
+const money = (n) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD' })
+const signed = (n, suffix = '') => `${n > 0 ? '+' : n < 0 ? '-' : ''}${Math.abs(n).toFixed(2)}${suffix}`
+
+function AddCompany({ list, onAdd }) {
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState([])
+  const [message, setMessage] = useState('')
+
+  // Look up matches shortly after the person stops typing.
+  useEffect(() => {
+    const text = query.trim()
+    if (!text) {
+      setResults([])
+      setMessage('')
+      return
+    }
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const found = await searchSymbols(text)
+        if (cancelled) return
+        setResults(found)
+        setMessage(found.length ? '' : 'No matching companies found.')
+      } catch (err) {
+        if (!cancelled) setMessage(`Search failed: ${err.message}`)
+      }
+    }, 300)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [query])
+
+  function add(item) {
+    if (list.some((s) => s.symbol === item.symbol)) {
+      setMessage(`${item.symbol} is already on your list.`)
+      return
+    }
+    if (list.length >= MAX_SYMBOLS) {
+      setMessage(`The list is limited to ${MAX_SYMBOLS} companies.`)
+      return
+    }
+    onAdd({ symbol: item.symbol, name: item.description })
+    setQuery('')
+    setResults([])
+    setMessage('')
+  }
+
+  return (
+    <form
+      className="add"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (results[0]) add(results[0])
+      }}
+    >
+      <label htmlFor="company-search">Add a company</label>
+      <div className="add-row">
+        <input
+          id="company-search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Name or ticker, for example Nvidia or NVDA"
+          autoComplete="off"
+        />
+        <button type="submit" disabled={!results.length}>Add top match</button>
+      </div>
+      <p className="hint" role="status">{message}</p>
+      {results.length > 0 && (
+        <ul className="results" aria-label="Search results">
+          {results.map((r) => (
+            <li key={r.symbol}>
+              <button type="button" onClick={() => add(r)}>
+                <span className="sym">{r.symbol}</span> {r.description}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </form>
+  )
+}
+
+export default function App() {
+  const [list, setList] = useState(loadList)
+  const [quotes, setQuotes] = useState({})
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [updated, setUpdated] = useState(null)
+
+  // Save the list in this browser whenever it changes.
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
+    } catch {
+      // Ignore: the list just won't persist.
+    }
+  }, [list])
+
+  const symbolKey = list.map((s) => s.symbol).join(',')
+
+  const refresh = useCallback(async () => {
+    if (!symbolKey) {
+      setQuotes({})
+      return
+    }
+    setLoading(true)
+    try {
+      setQuotes(await getQuotes(symbolKey.split(',')))
+      setUpdated(new Date())
+      setError('')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [symbolKey])
+
+  // Load now, then refresh every minute while the tab is visible.
+  useEffect(() => {
+    refresh()
+    const id = setInterval(() => {
+      if (!document.hidden) refresh()
+    }, REFRESH_MS)
+    return () => clearInterval(id)
+  }, [refresh])
+
+  const remove = (symbol) => setList((l) => l.filter((s) => s.symbol !== symbol))
+
+  return (
+    <div className="page">
+      <header className="top">
+        <h1>Watchlist</h1>
+        <div className="status">
+          <p>
+            {error
+              ? 'Could not update'
+              : updated
+                ? `Updated ${updated.toLocaleTimeString()}`
+                : 'Loading prices'}
+          </p>
+          <button type="button" onClick={refresh} disabled={loading}>
+            {loading ? 'Refreshing' : 'Refresh'}
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <p className="error" role="alert">
+          {error}. The prices below may be out of date.
+        </p>
+      )}
+
+      <AddCompany list={list} onAdd={(item) => setList((l) => [...l, item])} />
+
+      {list.length === 0 ? (
+        <p className="empty">Your list is empty. Search above to add a company.</p>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Company</th>
+                <th scope="col" className="num">Price</th>
+                <th scope="col" className="num">Change today</th>
+                <th scope="col" className="num wide-only">Day range</th>
+                <th scope="col" className="num wide-only">Previous close</th>
+                <th scope="col"><span className="visually-hidden">Remove</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map(({ symbol, name }) => {
+                const q = quotes[symbol]
+                const hasData = q && q.c > 0
+                const direction = hasData ? (q.d > 0 ? 'up' : q.d < 0 ? 'down' : 'flat') : 'flat'
+                return (
+                  <tr key={symbol}>
+                    <th scope="row">
+                      <span className="sym">{symbol}</span>
+                      {name && <span className="name">{name}</span>}
+                    </th>
+                    {hasData ? (
+                      <>
+                        <td className="num price">{money(q.c)}</td>
+                        <td className={`num ${direction}`}>
+                          {signed(q.d)} ({signed(q.dp, '%')})
+                        </td>
+                        <td className="num wide-only">{money(q.l)} to {money(q.h)}</td>
+                        <td className="num wide-only">{money(q.pc)}</td>
+                      </>
+                    ) : (
+                      <td className="num muted" colSpan={4}>
+                        {q ? 'No data for this symbol' : '...'}
+                      </td>
+                    )}
+                    <td className="num">
+                      <button
+                        type="button"
+                        className="remove"
+                        onClick={() => remove(symbol)}
+                        aria-label={`Remove ${symbol}`}
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <footer>
+        <p>
+          Prices come from Finnhub and may be delayed or out of date, especially outside market hours.
+          This site is a learning project and nothing on it is financial advice.
+        </p>
+      </footer>
+    </div>
+  )
+}
