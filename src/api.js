@@ -30,3 +30,8 @@ export async function searchSymbols(query) {
   const data = await get('/search', { q: query })
   return data.results
 }
+
+// Returns { symbol, name, summary, generatedAt, sources: [{ headline, source, date, url }], cached? }
+export function explainStock(symbol) {
+  return get('/explain', { symbol })
+}

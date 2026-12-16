@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { getQuotes, searchSymbols } from './api.js'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { explainStock, getQuotes, searchSymbols } from './api.js'
 
 const STORAGE_KEY = 'watchlist-v1'
 const REFRESH_MS = 60_000
@@ -107,12 +107,83 @@ function AddCompany({ list, onAdd }) {
   )
 }
 
+function ExplainPanel({ symbol, name, onClose }) {
+  const [state, setState] = useState({ status: 'loading' })
+  const headingRef = useRef(null)
+
+  useEffect(() => {
+    let cancelled = false
+    setState({ status: 'loading' })
+    explainStock(symbol)
+      .then((data) => {
+        if (!cancelled) setState({ status: 'done', data })
+      })
+      .catch((err) => {
+        if (!cancelled) setState({ status: 'error', message: err.message })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [symbol])
+
+  // Move focus to the panel so keyboard and screen reader users land on it.
+  useEffect(() => {
+    headingRef.current?.focus()
+    headingRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [symbol])
+
+  return (
+    <section className="explain" aria-labelledby="explain-title">
+      <div className="explain-head">
+        <h2 id="explain-title" ref={headingRef} tabIndex={-1}>
+          {symbol}
+          {name ? `, ${name}` : ''}
+        </h2>
+        <button type="button" className="remove" onClick={onClose}>Close</button>
+      </div>
+
+      {state.status === 'loading' && (
+        <p className="muted" role="status">Reading the latest news and price data...</p>
+      )}
+      {state.status === 'error' && (
+        <p className="error" role="alert">{state.message}</p>
+      )}
+      {state.status === 'done' && (
+        <>
+          <p className="explain-text">{state.data.summary}</p>
+
+          {state.data.sources.length > 0 && (
+            <>
+              <h3>News used</h3>
+              <ul className="sources">
+                {state.data.sources.map((s) => (
+                  <li key={s.url}>
+                    <a href={s.url} target="_blank" rel="noopener noreferrer">{s.headline}</a>
+                    <span className="muted"> {s.source}, {s.date}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          <p className="muted small">
+            Written by AI from the price data and the headlines listed above, generated{' '}
+            {new Date(state.data.generatedAt).toLocaleTimeString()}. It can be wrong, and it is not
+            financial advice.
+          </p>
+        </>
+      )}
+    </section>
+  )
+}
+
 export default function App() {
   const [list, setList] = useState(loadList)
   const [quotes, setQuotes] = useState({})
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [updated, setUpdated] = useState(null)
+  const [explaining, setExplaining] = useState(null) // { symbol, name } or null
 
   // Save the list in this browser whenever it changes.
   useEffect(() => {
@@ -151,7 +222,10 @@ export default function App() {
     return () => clearInterval(id)
   }, [refresh])
 
-  const remove = (symbol) => setList((l) => l.filter((s) => s.symbol !== symbol))
+  const remove = (symbol) => {
+    setList((l) => l.filter((s) => s.symbol !== symbol))
+    setExplaining((current) => (current?.symbol === symbol ? null : current))
+  }
 
   return (
     <div className="page">
@@ -220,14 +294,24 @@ export default function App() {
                       </td>
                     )}
                     <td className="num">
-                      <button
-                        type="button"
-                        className="remove"
-                        onClick={() => remove(symbol)}
-                        aria-label={`Remove ${symbol}`}
-                      >
-                        Remove
-                      </button>
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="explain-btn"
+                          onClick={() => setExplaining({ symbol, name })}
+                          aria-label={`Explain ${symbol}`}
+                        >
+                          Explain
+                        </button>
+                        <button
+                          type="button"
+                          className="remove"
+                          onClick={() => remove(symbol)}
+                          aria-label={`Remove ${symbol}`}
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 )
@@ -235,6 +319,14 @@ export default function App() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {explaining && (
+        <ExplainPanel
+          symbol={explaining.symbol}
+          name={explaining.name}
+          onClose={() => setExplaining(null)}
+        />
       )}
 
       <footer>
