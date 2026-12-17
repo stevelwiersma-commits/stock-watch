@@ -35,3 +35,8 @@ export async function searchSymbols(query) {
 export function explainStock(symbol) {
   return get('/explain', { symbol })
 }
+
+// Returns { symbols, summary, generatedAt, sources: [{ symbol, headline, source, date, url }], cached? }
+export function getBriefing(symbols) {
+  return get('/briefing', { symbols: symbols.join(',') })
+}

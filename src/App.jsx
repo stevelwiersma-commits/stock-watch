@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { explainStock, getQuotes, searchSymbols } from './api.js'
+import { explainStock, getBriefing, getQuotes, searchSymbols } from './api.js'
 
 const STORAGE_KEY = 'watchlist-v1'
 const REFRESH_MS = 60_000
 const MAX_SYMBOLS = 25 // The Worker accepts at most 25 per request.
+const MAX_BRIEFING = 10 // A briefing covers up to 10 companies.
 
 // Starter companies so the page isn't empty. Remove or replace them freely.
 const STARTER = [
@@ -177,6 +178,98 @@ function ExplainPanel({ symbol, name, onClose }) {
   )
 }
 
+function BriefingPanel({ symbols }) {
+  const [state, setState] = useState({ status: 'idle' })
+  const headingRef = useRef(null)
+  const tooMany = symbols.length > MAX_BRIEFING
+
+  // The saved briefing no longer matches once the list changes, so clear it.
+  const key = symbols.join(',')
+  useEffect(() => {
+    setState({ status: 'idle' })
+  }, [key])
+
+  async function generate() {
+    setState({ status: 'loading' })
+    try {
+      const data = await getBriefing(symbols)
+      setState({ status: 'done', data })
+      headingRef.current?.focus()
+    } catch (err) {
+      setState({ status: 'error', message: err.message })
+    }
+  }
+
+  // Group the news links by company so they are easy to scan.
+  const bySymbol = {}
+  if (state.status === 'done') {
+    for (const s of state.data.sources) (bySymbol[s.symbol] ||= []).push(s)
+  }
+
+  return (
+    <section className="explain briefing" aria-labelledby="briefing-title">
+      <div className="explain-head">
+        <h2 id="briefing-title" ref={headingRef} tabIndex={-1}>Daily briefing</h2>
+        <button
+          type="button"
+          onClick={generate}
+          disabled={state.status === 'loading' || symbols.length === 0 || tooMany}
+        >
+          {state.status === 'done' ? 'Write a new one' : 'Write my briefing'}
+        </button>
+      </div>
+
+      {state.status === 'idle' && (
+        <p className="muted">
+          {symbols.length === 0
+            ? 'Add a company to your list to get a briefing.'
+            : tooMany
+              ? `A briefing covers up to ${MAX_BRIEFING} companies. Remove some from your list to use it.`
+              : `A short AI summary of how your ${symbols.length} companies are doing and what is in the news.`}
+        </p>
+      )}
+      {state.status === 'loading' && (
+        <p className="muted" role="status">Reading prices and headlines for your list...</p>
+      )}
+      {state.status === 'error' && (
+        <p className="error" role="alert">{state.message}</p>
+      )}
+      {state.status === 'done' && (
+        <>
+          <p className="explain-text">{state.data.summary}</p>
+
+          {Object.keys(bySymbol).length > 0 && (
+            <>
+              <h3>News used</h3>
+              <ul className="sources">
+                {Object.entries(bySymbol).map(([sym, items]) => (
+                  <li key={sym}>
+                    <span className="sym">{sym}</span>
+                    <ul>
+                      {items.map((s) => (
+                        <li key={s.url}>
+                          <a href={s.url} target="_blank" rel="noopener noreferrer">{s.headline}</a>
+                          <span className="muted"> {s.source}, {s.date}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          <p className="muted small">
+            Written by AI from the price data and the headlines listed above, generated{' '}
+            {new Date(state.data.generatedAt).toLocaleTimeString()}. A briefing is reused for up to an
+            hour. It can be wrong, and it is not financial advice.
+          </p>
+        </>
+      )}
+    </section>
+  )
+}
+
 export default function App() {
   const [list, setList] = useState(loadList)
   const [quotes, setQuotes] = useState({})
@@ -252,6 +345,8 @@ export default function App() {
       )}
 
       <AddCompany list={list} onAdd={(item) => setList((l) => [...l, item])} />
+
+      <BriefingPanel symbols={list.map((s) => s.symbol)} />
 
       {list.length === 0 ? (
         <p className="empty">Your list is empty. Search above to add a company.</p>

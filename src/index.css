@@ -148,3 +148,9 @@ footer { margin-top: 2rem; color: var(--muted); font-size: 0.9rem; max-width: 42
 .sources a { color: var(--accent); }
 .small { font-size: 0.85rem; margin: 1.25rem 0 0; max-width: 42rem; }
 .explain .error { margin: 0; }
+
+/* Daily briefing sits above the table, so it needs space below instead of above. */
+.briefing { margin: 0 0 1.5rem; }
+.briefing h2 { margin-bottom: 0; }
+.briefing .explain-head { align-items: center; margin-bottom: 1rem; }
+.sources ul { margin: 0.25rem 0 0.75rem; padding-left: 1.25rem; }
