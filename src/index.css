@@ -154,3 +154,27 @@ footer { margin-top: 2rem; color: var(--muted); font-size: 0.9rem; max-width: 42
 .briefing h2 { margin-bottom: 0; }
 .briefing .explain-head { align-items: center; margin-bottom: 1rem; }
 .sources ul { margin: 0.25rem 0 0.75rem; padding-left: 1.25rem; }
+
+/* Sign-in screen */
+.status { flex-wrap: wrap; }
+.auth { max-width: 26rem; margin: 3rem auto 0; }
+.auth h1 { margin-bottom: 0.75rem; }
+.auth-lead { color: var(--muted); margin: 0 0 1.5rem; }
+.auth-tabs { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; }
+.auth-tabs button { flex: 1; background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.auth-tabs button[aria-pressed='true'] { background: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { .auth-tabs button[aria-pressed='true'] { color: #0f151c; } }
+.auth-form {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
+  padding: 1.25rem; display: grid; gap: 0.35rem;
+}
+.auth-form label { font-weight: 600; margin-top: 0.5rem; }
+.auth-form input {
+  width: 100%; padding: 0.55rem 0.75rem; background: var(--bg); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 4px;
+}
+.auth-form button[type='submit'] { margin-top: 1rem; }
+.auth-form .error { margin: 0.75rem 0 0; }
+.field-hint { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.secondary { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 400; }
+.secondary:hover { color: var(--ink); border-color: var(--ink); }

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { explainStock, getBriefing, getQuotes, searchSymbols } from './api.js'
 import { trackVisit } from './track.js'
+import AuthScreen from './AuthScreen.jsx'
+import { getSession, signOut } from './auth.js'
 
 const STORAGE_KEY = 'watchlist-v1'
 const REFRESH_MS = 60_000
@@ -271,11 +273,7 @@ function BriefingPanel({ symbols }) {
   )
 }
 
-export default function App() {
-  useEffect(() => {
-    trackVisit('stock-watch')
-  }, [])
-
+function Watchlist({ user, onSignOut }) {
   const [list, setList] = useState(loadList)
   const [quotes, setQuotes] = useState({})
   const [error, setError] = useState('')
@@ -339,6 +337,9 @@ export default function App() {
           </p>
           <button type="button" onClick={refresh} disabled={loading}>
             {loading ? 'Refreshing' : 'Refresh'}
+          </button>
+          <button type="button" className="secondary" onClick={onSignOut}>
+            Sign out {user}
           </button>
         </div>
       </header>
@@ -433,10 +434,54 @@ export default function App() {
         <p>
           Prices come from Finnhub and may be delayed or out of date, especially outside market hours.
           This site is a learning project and nothing on it is financial advice. Visits are counted
-          anonymously, with no cookies and no IP addresses stored. Your watchlist is saved only in
-          your own browser.
+          anonymously, with no cookies and no IP addresses stored. Accounts keep a username and a
+          salted password hash, and sign-in attempts are logged, never passwords. Your watchlist is
+          saved only in your own browser.
         </p>
       </footer>
     </div>
+  )
+}
+
+export default function App() {
+  const [session, setSession] = useState(getSession)
+  const [notice, setNotice] = useState('')
+
+  // Count the visit once, whether or not the person is signed in.
+  useEffect(() => {
+    trackVisit('stock-watch')
+  }, [])
+
+  // api.js raises this when the server says the session is no longer valid.
+  useEffect(() => {
+    const onExpired = () => {
+      setSession(null)
+      setNotice('Your session ended. Please sign in again.')
+    }
+    window.addEventListener('session-expired', onExpired)
+    return () => window.removeEventListener('session-expired', onExpired)
+  }, [])
+
+  if (!session) {
+    return (
+      <AuthScreen
+        notice={notice}
+        onSignedIn={(s) => {
+          setNotice('')
+          setSession(s)
+        }}
+      />
+    )
+  }
+
+  return (
+    <Watchlist
+      user={session.username}
+      onSignOut={() => {
+        signOut() // ends the session here at once, and on the server in the background
+        setNotice('')
+        setSession(null)
+      }}
+    />
   )
 }

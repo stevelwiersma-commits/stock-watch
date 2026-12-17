@@ -1,12 +1,15 @@
-// Talks to your Cloudflare Worker, which holds the data key.
-// The key never appears in this website's code.
-const API = import.meta.env.VITE_API_URL || 'https://withered-river-a0b9.spidy752002.workers.dev'
+// Talks to your Cloudflare Worker, which holds the data and AI keys.
+// The keys never appear in this website's code. Every request carries your sign-in session.
+import { API, clearSession, getSession } from './auth.js'
 
 async function get(path, params) {
   const url = new URL(path, API)
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
 
-  const res = await fetch(url)
+  const session = getSession()
+  const res = await fetch(url, {
+    headers: session ? { Authorization: `Bearer ${session.token}` } : {},
+  })
   if (!res.ok) {
     let message = `Request failed (${res.status})`
     try {
@@ -14,6 +17,11 @@ async function get(path, params) {
       if (body.error) message = body.error
     } catch {
       // The response was not JSON; keep the generic message.
+    }
+    if (res.status === 401) {
+      // The session ended (it expired, or was signed out elsewhere): go back to the sign-in screen.
+      clearSession()
+      window.dispatchEvent(new Event('session-expired'))
     }
     throw new Error(message)
   }
