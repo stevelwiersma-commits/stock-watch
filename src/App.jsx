@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { explainStock, getBriefing, getQuotes, searchSymbols } from './api.js'
+import { trackVisit } from './track.js'
 
 const STORAGE_KEY = 'watchlist-v1'
 const REFRESH_MS = 60_000
@@ -271,6 +272,10 @@ function BriefingPanel({ symbols }) {
 }
 
 export default function App() {
+  useEffect(() => {
+    trackVisit('stock-watch')
+  }, [])
+
   const [list, setList] = useState(loadList)
   const [quotes, setQuotes] = useState({})
   const [error, setError] = useState('')
@@ -427,7 +432,9 @@ export default function App() {
       <footer>
         <p>
           Prices come from Finnhub and may be delayed or out of date, especially outside market hours.
-          This site is a learning project and nothing on it is financial advice.
+          This site is a learning project and nothing on it is financial advice. Visits are counted
+          anonymously, with no cookies and no IP addresses stored. Your watchlist is saved only in
+          your own browser.
         </p>
       </footer>
     </div>
