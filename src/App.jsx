@@ -4,7 +4,8 @@ import { trackVisit } from './track.js'
 import AuthScreen from './AuthScreen.jsx'
 import { getSession, signOut } from './auth.js'
 
-const STORAGE_KEY = 'watchlist-v1'
+const LEGACY_KEY = 'watchlist-v1' // before accounts: one list per browser
+const storageKey = (user) => `watchlist-v1:${String(user).toLowerCase()}`
 const REFRESH_MS = 60_000
 const MAX_SYMBOLS = 25 // The Worker accepts at most 25 per request.
 const MAX_BRIEFING = 10 // A briefing covers up to 10 companies.
@@ -16,11 +17,15 @@ const STARTER = [
   { symbol: 'AMZN', name: 'Amazon.com Inc' },
 ]
 
-function loadList() {
+function loadList(user) {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY))
+    // Each account has its own list. An older shared list is picked up once, if there is one.
+    const saved = JSON.parse(localStorage.getItem(storageKey(user)) ?? localStorage.getItem(LEGACY_KEY))
     if (Array.isArray(saved)) {
-      return saved.filter((item) => item && typeof item.symbol === 'string')
+      return saved
+        .filter((item) => item && typeof item.symbol === 'string' && /^[A-Z0-9.-]{1,10}$/.test(item.symbol))
+        .map((item) => ({ symbol: item.symbol, name: typeof item.name === 'string' ? item.name.slice(0, 100) : '' }))
+        .slice(0, MAX_SYMBOLS)
     }
   } catch {
     // Storage unavailable or corrupted: fall back to the starter list.
@@ -274,7 +279,7 @@ function BriefingPanel({ symbols }) {
 }
 
 function Watchlist({ user, onSignOut }) {
-  const [list, setList] = useState(loadList)
+  const [list, setList] = useState(() => loadList(user))
   const [quotes, setQuotes] = useState({})
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -284,11 +289,11 @@ function Watchlist({ user, onSignOut }) {
   // Save the list in this browser whenever it changes.
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list))
+      localStorage.setItem(storageKey(user), JSON.stringify(list))
     } catch {
       // Ignore: the list just won't persist.
     }
-  }, [list])
+  }, [list, user])
 
   const symbolKey = list.map((s) => s.symbol).join(',')
 
